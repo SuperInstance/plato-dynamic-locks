@@ -173,11 +173,19 @@ pub struct LockAccumulator {
 
 impl LockAccumulator {
     pub fn new() -> Self {
-        Self { locks: HashMap::new(), min_strength: 0.1, exact_match: false }
+        Self {
+            locks: HashMap::new(),
+            min_strength: 0.1,
+            exact_match: false,
+        }
     }
 
     pub fn with_min_strength(min: f32) -> Self {
-        Self { locks: HashMap::new(), min_strength: min, exact_match: false }
+        Self {
+            locks: HashMap::new(),
+            min_strength: min,
+            exact_match: false,
+        }
     }
 
     /// Add a lock to the accumulator
@@ -194,18 +202,21 @@ impl LockAccumulator {
 
     /// Record an inconsistency between two outputs for the same input.
     /// Creates a lock that captures what was inconsistent.
-    pub fn record_inconsistency(
-        &mut self,
-        input: &str,
-        output_a: &str,
-        output_b: &str,
-    ) -> u64 {
+    pub fn record_inconsistency(&mut self, input: &str, output_a: &str, output_b: &str) -> u64 {
         let trigger = input.to_string();
-        let enforcement = format!("Lock: outputs differ for same input. A=\"{}\" B=\"{}\"", 
-            truncate(output_a, 80), truncate(output_b, 80));
+        let enforcement = format!(
+            "Lock: outputs differ for same input. A=\"{}\" B=\"{}\"",
+            truncate(output_a, 80),
+            truncate(output_b, 80)
+        );
         let description = format!("Inconsistency lock for: {}", truncate(input, 60));
 
-        let lock = Lock::new(&description, &trigger, &enforcement, LockSource::Inconsistency);
+        let lock = Lock::new(
+            &description,
+            &trigger,
+            &enforcement,
+            LockSource::Inconsistency,
+        );
         self.add(lock)
     }
 
@@ -223,7 +234,9 @@ impl LockAccumulator {
         let mut checks = Vec::new();
 
         for lock in self.locks.values_mut() {
-            if !lock.is_active(self.min_strength) { continue; }
+            if !lock.is_active(self.min_strength) {
+                continue;
+            }
 
             let triggered = if self.exact_match {
                 lock.trigger_pattern == input
@@ -244,7 +257,11 @@ impl LockAccumulator {
         }
 
         // Sort by effective strength descending
-        checks.sort_by(|a, b| b.effective_strength.partial_cmp(&a.effective_strength).unwrap_or(std::cmp::Ordering::Equal));
+        checks.sort_by(|a, b| {
+            b.effective_strength
+                .partial_cmp(&a.effective_strength)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         checks
     }
 
@@ -253,7 +270,9 @@ impl LockAccumulator {
         if let Some(lock) = self.locks.get_mut(&id) {
             lock.verify();
             true
-        } else { false }
+        } else {
+            false
+        }
     }
 
     /// Violate a lock (decreases strength, potential decay to inactive)
@@ -261,22 +280,33 @@ impl LockAccumulator {
         if let Some(lock) = self.locks.get_mut(&id) {
             lock.violate();
             true
-        } else { false }
+        } else {
+            false
+        }
     }
 
     /// Get all active locks
     pub fn active_locks(&self) -> Vec<&Lock> {
-        self.locks.values().filter(|l| l.is_active(self.min_strength)).collect()
+        self.locks
+            .values()
+            .filter(|l| l.is_active(self.min_strength))
+            .collect()
     }
 
     /// Get all inactive (decayed) locks
     pub fn inactive_locks(&self) -> Vec<&Lock> {
-        self.locks.values().filter(|l| !l.is_active(self.min_strength)).collect()
+        self.locks
+            .values()
+            .filter(|l| !l.is_active(self.min_strength))
+            .collect()
     }
 
     /// Get locks by category
     pub fn by_category(&self, category: &str) -> Vec<&Lock> {
-        self.locks.values().filter(|l| l.category == category).collect()
+        self.locks
+            .values()
+            .filter(|l| l.category == category)
+            .collect()
     }
 
     /// Get locks by source
@@ -285,8 +315,12 @@ impl LockAccumulator {
     }
 
     /// Total locks
-    pub fn len(&self) -> usize { self.locks.len() }
-    pub fn is_empty(&self) -> bool { self.locks.is_empty() }
+    pub fn len(&self) -> usize {
+        self.locks.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.locks.is_empty()
+    }
 
     /// Prune inactive locks (below min_strength)
     pub fn prune(&mut self) -> usize {
@@ -297,7 +331,11 @@ impl LockAccumulator {
 
     /// Get the strongest lock
     pub fn strongest(&self) -> Option<&Lock> {
-        self.locks.values().max_by(|a, b| a.effective_strength().partial_cmp(&b.effective_strength()).unwrap_or(std::cmp::Ordering::Equal))
+        self.locks.values().max_by(|a, b| {
+            a.effective_strength()
+                .partial_cmp(&b.effective_strength())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
     }
 
     /// Summary statistics
@@ -305,8 +343,14 @@ impl LockAccumulator {
         let active = self.active_locks().len();
         let total_verifications: u32 = self.locks.values().map(|l| l.verifications).sum();
         let total_violations: u32 = self.locks.values().map(|l| l.violations).sum();
-        let avg_strength: f32 = if self.locks.is_empty() { 0.0 } else {
-            self.locks.values().map(|l| l.effective_strength()).sum::<f32>() / self.locks.len() as f32
+        let avg_strength: f32 = if self.locks.is_empty() {
+            0.0
+        } else {
+            self.locks
+                .values()
+                .map(|l| l.effective_strength())
+                .sum::<f32>()
+                / self.locks.len() as f32
         };
 
         LockStats {
@@ -321,7 +365,9 @@ impl LockAccumulator {
 }
 
 impl Default for LockAccumulator {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 // ── Stats ────────────────────────────────────────────────
@@ -340,14 +386,18 @@ pub struct LockStats {
 
 fn nanos_now() -> u64 {
     use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now().duration_since(UNIX_EPOCH)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0)
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.len() <= max { s.to_string() }
-    else { format!("{}...", &s[..max]) }
+    if s.len() <= max {
+        s.to_string()
+    } else {
+        format!("{}...", &s[..max])
+    }
 }
 
 // ── Tests ────────────────────────────────────────────────
@@ -364,7 +414,12 @@ mod tests {
 
     #[test]
     fn test_lock_creation() {
-        let lock = Lock::new("test lock", "trigger", "enforce X", LockSource::Inconsistency);
+        let lock = Lock::new(
+            "test lock",
+            "trigger",
+            "enforce X",
+            LockSource::Inconsistency,
+        );
         assert_eq!(lock.verifications, 0);
         assert_eq!(lock.violations, 0);
         assert!(lock.strength > 0.0);
@@ -404,14 +459,21 @@ mod tests {
     #[test]
     fn test_lock_strength_capping() {
         let mut lock = Lock::new("test", "t", "e", LockSource::Expert);
-        for _ in 0..50 { lock.verify(); }
+        for _ in 0..50 {
+            lock.verify();
+        }
         assert!(lock.strength <= 1.0);
     }
 
     #[test]
     fn test_accumulator_add_and_check() {
         let mut acc = LockAccumulator::new();
-        acc.add(Lock::new("opcode lock", "MOV", "use MOVI for immediates", LockSource::Inconsistency));
+        acc.add(Lock::new(
+            "opcode lock",
+            "MOV",
+            "use MOVI for immediates",
+            LockSource::Inconsistency,
+        ));
 
         let checks = acc.check("use MOV for immediate value");
         assert_eq!(checks.len(), 1);
@@ -421,7 +483,12 @@ mod tests {
     #[test]
     fn test_accumulator_no_match() {
         let mut acc = LockAccumulator::new();
-        acc.add(Lock::new("opcode lock", "MOV", "use MOVI", LockSource::Inconsistency));
+        acc.add(Lock::new(
+            "opcode lock",
+            "MOV",
+            "use MOVI",
+            LockSource::Inconsistency,
+        ));
 
         let checks = acc.check("something completely unrelated");
         assert!(checks.is_empty());
@@ -430,11 +497,7 @@ mod tests {
     #[test]
     fn test_record_inconsistency() {
         let mut acc = LockAccumulator::new();
-        let id = acc.record_inconsistency(
-            "set helm east",
-            "MOV helm, 東",
-            "MOVI helm, 東",
-        );
+        let id = acc.record_inconsistency("set helm east", "MOV helm, 東", "MOVI helm, 東");
 
         let checks = acc.check("set helm east");
         assert_eq!(checks.len(), 1);
@@ -453,11 +516,11 @@ mod tests {
     fn test_prune_inactive() {
         let mut acc = LockAccumulator::with_min_strength(0.5);
         let id = acc.add(Lock::new("weak lock", "t", "e", LockSource::Inferred));
-        
+
         // Inferred: base_trust=0.4, strength=0.4, confidence=0.4, effective=0.16
         // Below 0.5 threshold → should be pruned
         assert!(acc.locks[&id].effective_strength() < 0.5);
-        
+
         let pruned = acc.prune();
         assert_eq!(pruned, 1);
         assert!(acc.is_empty());
@@ -468,7 +531,7 @@ mod tests {
         let mut acc = LockAccumulator::new();
         let id1 = acc.add(Lock::new("weak", "a", "b", LockSource::Inferred));
         let id2 = acc.add(Lock::new("strong", "c", "d", LockSource::Expert));
-        
+
         // Expert has base_trust 1.0, Inferred has 0.4
         let strongest = acc.strongest().unwrap();
         assert_eq!(strongest.source, LockSource::Expert);
